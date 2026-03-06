@@ -1,0 +1,71 @@
+project:
+  name: "BreastCancerDetection"
+  version: "2.0"
+  seed: 42
+
+data:
+  root_dir: "./data"
+  classes: ["normal", "benign", "malignant"]
+  image_size: 224
+  val_split: 0.15
+  test_split: 0.15
+  num_workers: 4
+  apply_clahe: true
+  clahe_clip_limit: 2.0
+  clahe_tile_size: [8, 8]
+
+augmentation:
+  train:
+    horizontal_flip: 0.5
+    vertical_flip: 0.3
+    rotation_limit: 20
+    brightness_limit: 0.2
+    contrast_limit: 0.2
+    blur_limit: 3
+    elastic_transform: true
+    grid_distortion: true
+    random_crop: true
+  val:
+    resize_only: true
+
+model:
+  backbone: "efficientnet_b0"
+  pretrained: true
+  num_classes: 3
+  dropout: 0.3
+  hidden_dim: 256
+  use_attention: true
+  freeze_backbone_epochs: 3
+
+ensemble:
+  models: ["efficientnet_b0", "resnet50", "densenet121"]
+  weights: [0.4, 0.3, 0.3]
+  voting: "soft"
+
+training:
+  epochs: 50
+  batch_size: 16
+  optimizer: "adamw"
+  learning_rate: 1e-4
+  weight_decay: 1e-4
+  scheduler: "cosine"
+  warmup_epochs: 5
+  patience: 10
+  label_smoothing: 0.1
+  loss: "focal"
+  focal_gamma: 2.0
+  focal_alpha: [1.0, 2.0, 2.5]
+  mixed_precision: true
+
+logging:
+  log_dir: "./logs"
+  log_every_n_steps: 10
+  save_top_k: 3
+  tensorboard: true
+
+inference:
+  checkpoint: "./checkpoints/best_model.pth"
+  threshold: 0.5
+  gradcam: true
+  gradcam_layer: "auto"
+  batch_size: 8

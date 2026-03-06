@@ -1,0 +1,75 @@
+# =====================
+# Dataset & Images
+# =====================
+data/
+
+# =====================
+# Model Checkpoints
+# =====================
+checkpoints/
+*.pth
+*.pt
+*.h5
+*.onnx
+
+# =====================
+# Training Logs
+# =====================
+logs/
+
+# =====================
+# Reports (generated)
+# =====================
+reports/
+
+# =====================
+# Python
+# =====================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+eggs/
+*.whl
+
+# =====================
+# Virtual Environments
+# =====================
+venv/
+env/
+.env/
+.venv/
+
+# =====================
+# Jupyter Notebook
+# =====================
+.ipynb_checkpoints/
+
+# =====================
+# IDE / Editor
+# =====================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+
+# =====================
+# OS Files
+# =====================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =====================
+# Environment Variables
+# =====================
+.env
+*.env
