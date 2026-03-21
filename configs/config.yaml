@@ -7,8 +7,8 @@ data:
   root_dir: "./data"
   classes: ["normal", "benign", "malignant"]
   image_size: 224
-  val_split: 0.15
-  test_split: 0.15
+  val_split: 0.10
+  test_split: 0.10
   num_workers: 4
   apply_clahe: true
   clahe_clip_limit: 2.0
@@ -35,7 +35,8 @@ model:
   dropout: 0.3
   hidden_dim: 256
   use_attention: true
-  freeze_backbone_epochs: 3
+  freeze_backbone_epochs: 5
+  unfreeze_last_n: 3
 
 ensemble:
   models: ["efficientnet_b0", "resnet50", "densenet121"]
@@ -43,19 +44,23 @@ ensemble:
   voting: "soft"
 
 training:
-  epochs: 50
+  epochs: 100
   batch_size: 16
   optimizer: "adamw"
-  learning_rate: 1e-4
+  learning_rate: 1e-3
+  backbone_lr_factor: 0.01
   weight_decay: 1e-4
   scheduler: "cosine"
-  warmup_epochs: 5
-  patience: 10
-  label_smoothing: 0.1
-  loss: "focal"
+  warmup_epochs: 3
+  patience: 20
+  label_smoothing: 0.05
+  loss: "class_weighted"
+  class_counts: [207, 63, 52]
   focal_gamma: 2.0
   focal_alpha: [1.0, 2.0, 2.5]
   mixed_precision: true
+  mixup_alpha: 0.4
+  grad_clip: 1.0
 
 logging:
   log_dir: "./logs"

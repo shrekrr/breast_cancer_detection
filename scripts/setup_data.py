@@ -55,7 +55,7 @@ OXFORD_URL = "https://www.robots.ox.ac.uk/~vgg/data/mias/"
 
 BANNER = """
 ╔══════════════════════════════════════════════════════════════════╗
-║         BreastGuard AI — Dataset Setup Utility v2.0             ║
+║         Mammogram — Dataset Setup Utility v2.0             ║
 ╠══════════════════════════════════════════════════════════════════╣
 ║  Dataset : Mini-MIAS (Mammographic Image Analysis Society)       ║
 ║  Images  : 322 PGM mammograms (1024×1024 pixels)                ║

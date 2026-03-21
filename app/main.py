@@ -1,7 +1,7 @@
 """
 app/main.py
 ─────────────────────────────────────────────────────────────────────────────
-BreastGuard AI — Streamlit Application Entry Point
+Mammogram — Streamlit Application Entry Point
 
 Multi-page Streamlit app for breast cancer detection from mammograms.
 
@@ -25,14 +25,14 @@ import streamlit as st
 
 # ── Page configuration — MUST be first Streamlit call ────────────────────
 st.set_page_config(
-    page_title     = "BreastGuard AI",
+    page_title     = "Mammogram",
     page_icon      = "🔬",
     layout         = "wide",
     initial_sidebar_state = "expanded",
     menu_items={
         "Get Help":    "https://github.com/yourusername/breast-cancer-detection",
         "Report a bug":"https://github.com/yourusername/breast-cancer-detection/issues",
-        "About":       "BreastGuard AI v2.0 — Research use only. Not for clinical diagnosis.",
+        "About":       "Mammogram v2.0 — Research use only. Not for clinical diagnosis.",
     },
 )
 
@@ -53,6 +53,10 @@ st.markdown("""
 }
 [data-testid="stSidebar"] * {
     color: #cbd5e1 !important;
+}
+/* Hide Streamlit's auto-generated page navigation */
+[data-testid="stSidebarNav"] {
+    display: none !important;
 }
 
 /* ── Metric cards ── */
@@ -206,23 +210,23 @@ with st.sidebar:
     st.markdown("""
     <div style='text-align:center; padding: 16px 0 8px 0;'>
         <div style='font-size:2.8rem;'>🔬</div>
-        <div style='font-size:1.2rem; font-weight:800; color:#f1f5f9;'>BreastGuard AI</div>
+        <div style='font-size:1.2rem; font-weight:800; color:#f1f5f9;'>Mammogram</div>
         <div style='font-size:0.75rem; color:#64748b; margin-top:2px;'>v2.0 — Research Edition</div>
     </div>
     <hr style='border-color:#334155; margin: 12px 0;'>
     """, unsafe_allow_html=True)
 
     st.markdown("#### 🗺️ Navigation")
-    st.page_link("app/main.py",             label="🏠  Home",             )
-    st.page_link("pages/1_Analyze.py",      label="🔬  Analyze Image",    )
-    st.page_link("pages/2_Batch_Analysis.py",label="📊  Batch Screening", )
-    st.page_link("pages/3_Model_Performance.py", label="📈  Performance",  )
+    st.page_link("main.py",                     label="🏠  Home")
+    st.page_link("pages/1_Analyze.py",          label="🔬  Analyze Image")
+    st.page_link("pages/2_Batch_Analysis.py",   label="📊  Batch Screening")
+    st.page_link("pages/3_Model_Performance.py", label="📈  Performance")
 
     st.markdown("<hr style='border-color:#334155;'>", unsafe_allow_html=True)
 
     st.markdown("#### ℹ️ About")
     st.caption(
-        "BreastGuard AI uses EfficientNet-B0 with CBAM attention, "
+        "Mammogram uses EfficientNet-B0 with CBAM attention, "
         "trained on the Mini-MIAS mammography dataset."
     )
 
@@ -239,7 +243,7 @@ with st.sidebar:
 #  Hero section
 # ═══════════════════════════════════════════════════════════════════════════
 
-st.markdown('<div class="hero-title">🔬 BreastGuard AI</div>', unsafe_allow_html=True)
+st.markdown('<div class="hero-title">🔬 Mammogram</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="hero-subtitle">Deep Learning for Mammogram Classification</div>',
     unsafe_allow_html=True,
@@ -528,7 +532,7 @@ st.markdown("<hr>", unsafe_allow_html=True)
 st.markdown("""
 <div class='disclaimer'>
     <strong>⚠️ Clinical Disclaimer:</strong>
-    BreastGuard AI is a <strong>research prototype</strong> developed for educational
+    Mammogram is a <strong>research prototype</strong> developed for educational
     and academic purposes using the publicly available Mini-MIAS dataset.
     It has <strong>not</strong> been validated for clinical use, regulatory approval,
     or patient care. Predictions from this system <strong>must not</strong> be used
@@ -539,7 +543,7 @@ st.markdown("""
 
 st.markdown(
     "<div style='text-align:center; color:#334155; font-size:0.72rem; margin-top:20px;'>"
-    "BreastGuard AI v2.0 | Built with PyTorch, Streamlit, EfficientNet-B0 | Mini-MIAS Dataset"
+    "Mammogram v2.0 | Built with PyTorch, Streamlit, EfficientNet-B0 | Mini-MIAS Dataset"
     "</div>",
     unsafe_allow_html=True,
 )

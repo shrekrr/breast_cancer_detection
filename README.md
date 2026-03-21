@@ -1,4 +1,4 @@
-# 🔬 BreastGuard AI — Breast Cancer Detection
+# 🔬 Mammogram — Breast Cancer Detection
 
 **Advanced DIP / IEEE MTech Project**  
 Multi-model ensemble with Focal Loss, CBAM Attention, Grad-CAM++, LIME, and multi-page Streamlit demo.

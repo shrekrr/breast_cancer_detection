@@ -33,13 +33,14 @@ from src.models              import build_model
 CLASS_NAMES = ["Normal", "Benign", "Malignant"]
 CLASS_ICONS = {"Normal": "🟢", "Benign": "🟡", "Malignant": "🔴"}
 
-st.set_page_config(page_title="Batch | BreastGuard AI", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Batch | Mammogram", page_icon="📊", layout="wide")
 
 st.markdown("""
 <style>
 .stApp { background:#0f172a; color:#e2e8f0; }
 [data-testid="stSidebar"] { background:linear-gradient(180deg,#1e293b,#0f172a); }
 [data-testid="stSidebar"] * { color:#cbd5e1 !important; }
+[data-testid="stSidebarNav"] { display: none !important; }
 [data-testid="metric-container"] {
     background:#1e293b; border:1px solid #334155; border-radius:10px; padding:12px 16px;
 }
@@ -50,6 +51,23 @@ st.markdown("""
 
 # ── Sidebar ───────────────────────────────────────────────────────────────
 with st.sidebar:
+    st.markdown("""
+    <div style='text-align:center; padding: 16px 0 8px 0;'>
+        <div style='font-size:2.8rem;'>🔬</div>
+        <div style='font-size:1.2rem; font-weight:800; color:#f1f5f9;'>Mammogram</div>
+        <div style='font-size:0.75rem; color:#64748b; margin-top:2px;'>v2.0 — Research Edition</div>
+    </div>
+    <hr style='border-color:#334155; margin: 12px 0;'>
+    """, unsafe_allow_html=True)
+
+    st.markdown("#### 🗺️ Navigation")
+    st.page_link("main.py",                     label="🏠  Home")
+    st.page_link("pages/1_Analyze.py",           label="🔬  Analyze Image")
+    st.page_link("pages/2_Batch_Analysis.py",    label="📊  Batch Screening")
+    st.page_link("pages/3_Model_Performance.py", label="📈  Performance")
+
+    st.markdown("<hr style='border-color:#334155;'>", unsafe_allow_html=True)
+
     st.markdown("## ⚙️ Settings")
     checkpoint = st.text_input("Checkpoint", "checkpoints/best_model.pth")
     backbone   = st.selectbox("Backbone", ["efficientnet_b0", "resnet50", "densenet121"])
@@ -64,13 +82,27 @@ with st.sidebar:
 # ── Model loading ─────────────────────────────────────────────────────────
 @st.cache_resource(show_spinner="Loading model...")
 def load_model_cached(ckpt: str, bb: str):
-    model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+    loaded = False
     if os.path.exists(ckpt):
         try:
-            state = torch.load(ckpt, map_location="cpu")
-            model.load_state_dict(state.get("model", state))
+            state_dict = torch.load(ckpt, map_location="cpu")
+            state = state_dict.get("model", state_dict)
+            if any(k.startswith("models.") for k in state.keys()):
+                from src.models import EnsembleModel
+                model = EnsembleModel(
+                    model_names=["efficientnet_b0", "resnet50", "densenet121"],
+                    weights=[0.4, 0.3, 0.3],
+                    num_classes=3, pretrained=False, dropout=0.3,
+                )
+            else:
+                model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+            model.load_state_dict(state)
+            loaded = True
         except Exception as e:
             st.warning(f"Checkpoint: {e}")
+            model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+    else:
+        model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
     return model.eval()
 
 

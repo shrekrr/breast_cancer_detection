@@ -1,7 +1,7 @@
 """
 src/utils/logger.py
 ─────────────────────────────────────────────────────────────────────────────
-Centralized logging utility for the BreastGuard AI system.
+Centralized logging utility for the Mammogram system.
 
 Features:
   - Colored console output (INFO=green, WARNING=yellow, ERROR=red)

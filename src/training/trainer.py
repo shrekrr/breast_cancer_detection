@@ -523,6 +523,39 @@ class Trainer:
         train_params = sum(p.numel() for p in model.parameters() if p.requires_grad) / 1e6
         logger.info(f"Model: {total_params:.2f}M total params, {train_params:.2f}M trainable")
 
+    # ── Mixup augmentation ─────────────────────────────────────────────────
+
+    @staticmethod
+    def _mixup_data(x, y, alpha=0.4):
+        """
+        Mixup: blend pairs of images and labels to create virtual samples.
+        Proven to improve generalization on small medical image datasets.
+
+        Args:
+            x     : (B, C, H, W) batch of images
+            y     : (B,) batch of labels
+            alpha : Beta distribution parameter (0.4 works well)
+
+        Returns:
+            mixed_x, y_a, y_b, lam
+        """
+        if alpha > 0:
+            lam = np.random.beta(alpha, alpha)
+        else:
+            lam = 1.0
+
+        batch_size = x.size(0)
+        index = torch.randperm(batch_size, device=x.device)
+
+        mixed_x = lam * x + (1 - lam) * x[index]
+        y_a, y_b = y, y[index]
+        return mixed_x, y_a, y_b, lam
+
+    @staticmethod
+    def _mixup_criterion(criterion, logits, y_a, y_b, lam):
+        """Compute loss with Mixup: weighted combination of both labels."""
+        return lam * criterion(logits, y_a) + (1 - lam) * criterion(logits, y_b)
+
     # ── Optimizer builder ─────────────────────────────────────────────────
 
     def _build_optimizer(self) -> torch.optim.Optimizer:
@@ -532,7 +565,7 @@ class Trainer:
         wd       = float(self.cfg.get("weight_decay",  1e-4))
 
         # Use different LR for backbone vs head
-        backbone_lr_mult = float(self.cfg.get("backbone_lr_mult", 0.1))
+        backbone_lr_mult = float(self.cfg.get("backbone_lr_factor", self.cfg.get("backbone_lr_mult", 0.1)))
 
         if hasattr(self.model, "classifier"):
             # Head params — full LR
@@ -604,16 +637,26 @@ class Trainer:
         grad_norms: List[float] = []
         t_start   = time.time()
 
+        mixup_alpha = float(self.cfg.get("mixup_alpha", 0.0))
+        use_mixup   = mixup_alpha > 0
+
         for batch_idx, (imgs, labels) in enumerate(self.train_loader):
             imgs   = imgs.to(self.device,   non_blocking=True)
             labels = labels.to(self.device, non_blocking=True)
+
+            # ── Mixup augmentation ─────────────────────────────────────────
+            if use_mixup:
+                imgs, labels_a, labels_b, lam = self._mixup_data(imgs, labels, mixup_alpha)
 
             # ── Forward pass (with AMP) ───────────────────────────────────
             self.optimizer.zero_grad(set_to_none=True)
 
             with autocast(self._device_type, enabled=self.use_amp):
                 logits = self.model(imgs)
-                loss   = self.criterion(logits, labels)
+                if use_mixup:
+                    loss = self._mixup_criterion(self.criterion, logits, labels_a, labels_b, lam)
+                else:
+                    loss = self.criterion(logits, labels)
 
             # ── Backward pass ─────────────────────────────────────────────
             self.scaler.scale(loss).backward()
@@ -819,11 +862,16 @@ class Trainer:
         for epoch in range(1, total_epochs + 1):
             self.epoch = epoch
 
-            # ── Backbone unfreeze ──────────────────────────────────────────
-            if epoch == self.freeze_for + 1 and hasattr(self.model, "unfreeze_backbone"):
-                self.model.unfreeze_backbone()
-                logger.info(f"  Epoch {epoch}: Backbone unfrozen.")
-                # Rebuild optimizer with full backbone LR after unfreezing
+            # ── Backbone unfreeze (progressive) ───────────────────────────
+            if epoch == self.freeze_for + 1:
+                unfreeze_n = self.cfg.get("unfreeze_last_n", 0)
+                if unfreeze_n > 0 and hasattr(self.model, "unfreeze_last_n_blocks"):
+                    self.model.unfreeze_last_n_blocks(unfreeze_n)
+                    logger.info(f"  Epoch {epoch}: Last {unfreeze_n} backbone blocks unfrozen.")
+                elif hasattr(self.model, "unfreeze_backbone"):
+                    self.model.unfreeze_backbone()
+                    logger.info(f"  Epoch {epoch}: Full backbone unfrozen.")
+                # Rebuild optimizer with backbone LR after unfreezing
                 self.optimizer = self._build_optimizer()
                 self.scheduler = build_scheduler(self.optimizer, self.cfg)
 
