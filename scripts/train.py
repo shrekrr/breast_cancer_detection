@@ -48,11 +48,10 @@ from src.training.metrics import (
     format_metrics,
     get_classification_report,
     get_confusion_matrix,
+    set_class_names,
 )
 
 logger     = get_logger("Train")
-CLASS_NAMES = ["Normal", "Benign", "Malignant"]
-
 
 # ═══════════════════════════════════════════════════════════════════════════
 #  Build model
@@ -126,6 +125,7 @@ def evaluate_test_set(
     device:      torch.device,
     save_dir:    str,
     cfg:         dict,
+    class_names: list,
 ):
     """
     Full test set evaluation after training.
@@ -180,12 +180,12 @@ def evaluate_test_set(
     # ── Confusion matrix ──────────────────────────────────────────────────
     cm = get_confusion_matrix(y_true, y_pred)
     cm_path = os.path.join(save_dir, "confusion_matrix.png")
-    plot_confusion_matrix(cm, CLASS_NAMES, cm_path)
+    plot_confusion_matrix(cm, class_names, cm_path)
     logger.info(f"Confusion matrix → {cm_path}")
 
     # ── ROC curves ────────────────────────────────────────────────────────
     roc_path = os.path.join(save_dir, "roc_curves.png")
-    plot_roc_curves(y_true, y_prob, CLASS_NAMES, roc_path)
+    plot_roc_curves(y_true, y_prob, class_names, roc_path)
     logger.info(f"ROC curves → {roc_path}")
 
     # ── Quick summary ─────────────────────────────────────────────────────
@@ -228,7 +228,15 @@ def main(args):
     # ── Reproducibility ───────────────────────────────────────────────────
     seed = int(cfg.get("seed", 42))
     set_seed(seed)
+    
     logger.info(f"Random seed: {seed}")
+
+    binary_mode = cfg.get("binary_mode", False)
+    if binary_mode:
+        class_names = ["Normal", "Abnormal"]
+    else:
+        class_names = ["Normal", "Benign", "Malignant"]
+    set_class_names(class_names)
 
     # ── Device ────────────────────────────────────────────────────────────
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -243,7 +251,11 @@ def main(args):
         image_size  = cfg.get("image_size",  224),
         apply_clahe = cfg.get("apply_clahe", True),
         extract_roi = cfg.get("extract_roi", True),
+        binary_mode = cfg.get("binary_mode", False),
+        val_ratio   = cfg.get("val_split",   0.10),
+        test_ratio  = cfg.get("test_split",  0.10),
         seed        = seed,
+        cfg         = cfg,
     )
 
     # ── Model ─────────────────────────────────────────────────────────────
@@ -302,6 +314,7 @@ def main(args):
         device      = device,
         save_dir    = "reports",
         cfg         = cfg,
+        class_names = class_names,
     )
 
     logger.info(f"\n{'═'*60}")

@@ -48,6 +48,11 @@ CLASS_NAMES    = ["Normal", "Benign", "Malignant"]
 NUM_CLASSES    = len(CLASS_NAMES)
 CLASS_NAME_MAP = {i: name for i, name in enumerate(CLASS_NAMES)}
 
+def set_class_names(names: List[str]):
+    global CLASS_NAMES, NUM_CLASSES, CLASS_NAME_MAP
+    CLASS_NAMES = names
+    NUM_CLASSES = len(names)
+    CLASS_NAME_MAP = {i: name for i, name in enumerate(names)}
 
 # ═══════════════════════════════════════════════════════════════════════════
 #  1. Main metrics computation
@@ -165,21 +170,31 @@ def compute_metrics(
     if y_prob is not None:
         y_prob = np.asarray(y_prob)
 
-        # ── Multi-class AUC ───────────────────────────────────────────────
+        # ── Multi-class or Binary AUC ─────────────────────────────────────────
         try:
-            metrics[f"{p}auc_ovr"] = float(
-                roc_auc_score(y_true, y_prob, multi_class="ovr", average="macro")
-            )
-            metrics[f"{p}auc_ovo"] = float(
-                roc_auc_score(y_true, y_prob, multi_class="ovo", average="macro")
-            )
+            if NUM_CLASSES == 2:
+                auc_val = float(roc_auc_score(y_true, y_prob[:, 1]))
+                metrics[f"{p}auc_ovr"] = auc_val
+                metrics[f"{p}auc_ovo"] = auc_val
+            else:
+                metrics[f"{p}auc_ovr"] = float(
+                    roc_auc_score(y_true, y_prob, multi_class="ovr", average="macro")
+                )
+                metrics[f"{p}auc_ovo"] = float(
+                    roc_auc_score(y_true, y_prob, multi_class="ovo", average="macro")
+                )
         except Exception as e:
             warnings.warn(f"AUC computation failed: {e}")
             metrics[f"{p}auc_ovr"] = 0.0
             metrics[f"{p}auc_ovo"] = 0.0
 
         # ── Per-class AUC and Average Precision ───────────────────────────
-        y_bin = label_binarize(y_true, classes=list(range(NUM_CLASSES)))
+        if NUM_CLASSES == 2:
+            y_bin = np.zeros((len(y_true), 2))
+            y_bin[:, 1] = y_true
+            y_bin[:, 0] = 1 - y_true
+        else:
+            y_bin = label_binarize(y_true, classes=list(range(NUM_CLASSES)))
 
         for i, cls in enumerate(CLASS_NAMES):
             cls_lower = cls.lower()
@@ -544,15 +559,14 @@ class MetricTracker:
         if self._n_samples == 0:
             return {}
 
-        y_true = np.concatenate(self._all_preds)    # Note: accumulates preds
+        y_true = np.concatenate(self._all_labels)
         y_pred = np.concatenate(self._all_preds)
-        y_labels = np.concatenate(self._all_labels)
         y_prob = (
             np.concatenate(self._all_probs)
             if self._all_probs else None
         )
 
-        metrics = compute_metrics(y_labels, y_pred, y_prob, prefix=prefix)
+        metrics = compute_metrics(y_true, y_pred, y_prob, prefix=prefix)
         metrics[f"{prefix}loss"] = self._total_loss / max(self._n_samples, 1)
 
         return metrics

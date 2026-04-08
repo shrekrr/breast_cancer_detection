@@ -27,8 +27,9 @@ def preprocess_mammogram(image_path_or_array, apply_clahe: bool = True, extract_
         contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if contours:
             c = max(contours, key=cv2.contourArea)
-            x, y, w, h = cv2.boundingRect(c)
-            img = img[y:y+h, x:x+w]
+            if cv2.contourArea(c) > 100:
+                x, y, w, h = cv2.boundingRect(c)
+                img = img[y:y+h, x:x+w]
             
     if apply_clahe:
         clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
@@ -59,7 +60,9 @@ def overlay_gradcam(image, heatmap, alpha=0.5):
 def tensor_to_numpy(tensor):
     """Converts a normalized PyTorch tensor back to a displayable numpy image."""
     img = tensor.cpu().numpy().transpose(1, 2, 0)
-    # Undo normalization (mean=0.5, std=0.5)
-    img = (img * 0.5) + 0.5
+    # Undo ImageNet normalization
+    mean = np.array([0.485, 0.456, 0.406])
+    std = np.array([0.229, 0.224, 0.225])
+    img = img * std + mean
     img = np.clip(img * 255, 0, 255).astype(np.uint8)
     return img

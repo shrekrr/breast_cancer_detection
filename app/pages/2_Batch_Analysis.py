@@ -29,9 +29,18 @@ from PIL import Image
 from src.data.augmentations  import get_transforms
 from src.data.preprocessing  import preprocess_mammogram
 from src.models              import build_model
+from src.utils.helpers       import load_config
 
-CLASS_NAMES = ["Normal", "Benign", "Malignant"]
-CLASS_ICONS = {"Normal": "🟢", "Benign": "🟡", "Malignant": "🔴"}
+cfg = load_config("configs/config.yaml")
+NUM_CLASSES = cfg.get("model", {}).get("num_classes", 3)
+HIDDEN_DIM  = cfg.get("model", {}).get("hidden_dim", 256)
+
+if NUM_CLASSES == 2:
+    CLASS_NAMES = ["Normal", "Abnormal"]
+    CLASS_ICONS = {"Normal": "🟢", "Abnormal": "🔴"}
+else:
+    CLASS_NAMES = ["Normal", "Benign", "Malignant"]
+    CLASS_ICONS = {"Normal": "🟢", "Benign": "🟡", "Malignant": "🔴"}
 
 st.set_page_config(page_title="Batch | Mammogram", page_icon="📊", layout="wide")
 
@@ -92,17 +101,18 @@ def load_model_cached(ckpt: str, bb: str):
                 model = EnsembleModel(
                     model_names=["efficientnet_b0", "resnet50", "densenet121"],
                     weights=[0.4, 0.3, 0.3],
-                    num_classes=3, pretrained=False, dropout=0.3,
+                    num_classes=NUM_CLASSES, pretrained=False, dropout=0.3,
+                    hidden_dim=HIDDEN_DIM,
                 )
             else:
-                model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+                model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
             model.load_state_dict(state)
             loaded = True
         except Exception as e:
             st.warning(f"Checkpoint: {e}")
-            model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+            model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
     else:
-        model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+        model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
     return model.eval()
 
 
@@ -161,11 +171,10 @@ for i, f in enumerate(files):
 
         proc = preprocess_mammogram(
             img_np,
-            target_size      = (512, 512),
-            apply_clahe_flag = apply_clahe,
-            extract_roi      = extract_roi,
+            apply_clahe = apply_clahe,
+            extract_roi = extract_roi,
         )
-        tensor = transform(Image.fromarray(proc)).unsqueeze(0)
+        tensor = transform(image=proc)["image"].unsqueeze(0)
 
         with torch.no_grad():
             logits = model(tensor)
@@ -174,25 +183,29 @@ for i, f in enumerate(files):
         pred_idx   = int(probs.argmax())
         pred_class = CLASS_NAMES[pred_idx]
         conf       = float(probs[pred_idx])
-        flag       = (pred_class == "Malignant" and conf * 100 >= threshold)
+        flag       = (pred_class in ["Malignant", "Abnormal"] and conf * 100 >= threshold)
 
-        results.append({
+        res_dict = {
             "File":          f.name,
             "Prediction":    pred_class,
             "Confidence %":  round(conf * 100, 2),
-            "P(Normal) %":   round(probs[0] * 100, 2),
-            "P(Benign) %":   round(probs[1] * 100, 2),
-            "P(Malignant) %":round(probs[2] * 100, 2),
-            "High Risk":     "⚠️ YES" if flag else "NO",
-        })
+        }
+        for j, name in enumerate(CLASS_NAMES):
+            res_dict[f"P({name}) %"] = round(probs[j] * 100, 2)
+            
+        res_dict["High Risk"] = "⚠️ YES" if flag else "NO"
+        results.append(res_dict)
 
     except Exception as e:
-        results.append({
+        err_dict = {
             "File": f.name, "Prediction": "ERROR",
-            "Confidence %": 0, "P(Normal) %": 0,
-            "P(Benign) %": 0, "P(Malignant) %": 0,
-            "High Risk": "UNKNOWN",
-        })
+            "Confidence %": 0,
+        }
+        for name in CLASS_NAMES:
+             err_dict[f"P({name}) %"] = 0
+             
+        err_dict["High Risk"] = "UNKNOWN"
+        results.append(err_dict)
 
     progress_bar.progress((i + 1) / total, text=f"Processed {i+1}/{total}")
 
@@ -231,10 +244,10 @@ chart_col, table_col = st.columns([1, 2], gap="large")
 with chart_col:
     st.markdown("#### Class Distribution")
     if not valid.empty:
-        counts = [n_normal, n_benign, n_malignant]
+        counts = [(valid["Prediction"] == name).sum() for name in CLASS_NAMES]
         labels = CLASS_NAMES
-        colors = ["#4ade80", "#fbbf24", "#f87171"]
-        explode = [0.03, 0.03, 0.08]
+        colors = ["#4ade80", "#fbbf24", "#f87171"][:NUM_CLASSES]
+        explode = [0.03, 0.08] if NUM_CLASSES == 2 else [0.03, 0.03, 0.08]
 
         fig, ax = plt.subplots(figsize=(5, 5), facecolor="#1e293b")
         wedges, texts, autotexts = ax.pie(
@@ -266,6 +279,7 @@ with table_col:
             "Normal":    "color: #4ade80; font-weight:600;",
             "Benign":    "color: #fbbf24; font-weight:600;",
             "Malignant": "color: #f87171; font-weight:700;",
+            "Abnormal":  "color: #f87171; font-weight:700;",
             "ERROR":     "color: #94a3b8;",
         }
         return color_map.get(val, "")
@@ -275,8 +289,8 @@ with table_col:
             return "background-color:#450a0a; color:#f87171; font-weight:700;"
         return ""
 
-    styled = df.style.applymap(style_prediction, subset=["Prediction"])
-    styled = styled.applymap(style_highrisk,     subset=["High Risk"])
+    styled = df.style.map(style_prediction, subset=["Prediction"])
+    styled = styled.map(style_highrisk,     subset=["High Risk"])
 
     st.dataframe(
         styled,

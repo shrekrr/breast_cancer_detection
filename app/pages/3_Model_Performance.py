@@ -22,7 +22,16 @@ import streamlit as st
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 
-CLASS_NAMES = ["Normal", "Benign", "Malignant"]
+from src.utils.helpers import load_config
+cfg = load_config("configs/config.yaml")
+NUM_CLASSES = cfg.get("model", {}).get("num_classes", 3)
+
+if NUM_CLASSES == 2:
+    CLASS_NAMES = ["normal", "abnormal"]
+    CLASS_NAMES_DISPLAY = ["Normal", "Abnormal"]
+else:
+    CLASS_NAMES = ["normal", "benign", "malignant"]
+    CLASS_NAMES_DISPLAY = ["Normal", "Benign", "Malignant"]
 
 st.set_page_config(
     page_title = "Performance | Mammogram",
@@ -95,7 +104,7 @@ def show_report_image(path: str, caption: str, use_col_width: bool = True):
     """Display a report image if it exists, otherwise show a placeholder."""
     if os.path.exists(path):
         img = mpimg.imread(path)
-        st.image(img, caption=caption, use_column_width=use_col_width)
+        st.image(img, caption=caption, use_container_width=use_col_width)
     else:
         st.markdown(f"""
         <div class='no-report'>
@@ -146,7 +155,7 @@ if os.path.exists(metrics_path):
     # Per-class metrics expandable table
     with st.expander("📋 Full Per-Class Metrics", expanded=False):
         rows = []
-        for cls in ["normal", "benign", "malignant"]:
+        for cls in CLASS_NAMES:
             rows.append({
                 "Class":       cls.capitalize(),
                 "F1":          f"{test_metrics.get(f'test_f1_{cls}',        0):.4f}",
@@ -250,6 +259,7 @@ with col_d1:
         <tr><td>Normal</td><td>208 (64.6%)</td></tr>
         <tr><td>Benign</td><td>63 (19.6%)</td></tr>
         <tr><td>Malignant</td><td>51 (15.8%)</td></tr>
+        <tr><td>Binary Mode</td><td>Normal(208) vs Abnormal(114)</td></tr>
         <tr><td>Resolution</td><td>1024×1024 pixels, 8-bit grayscale PGM</td></tr>
         <tr><td>Source</td><td>University of Edinburgh / Kaggle</td></tr>
     </table>
@@ -259,9 +269,14 @@ with col_d2:
     # Class imbalance bar chart
     fig, ax = plt.subplots(figsize=(5, 3), facecolor="#1e293b")
     ax.set_facecolor("#111827")
-    classes = CLASS_NAMES
-    counts  = [208, 63, 51]
-    colors  = ["#4ade80", "#fbbf24", "#f87171"]
+    classes = CLASS_NAMES_DISPLAY
+    if NUM_CLASSES == 2:
+        counts  = [208, 114]
+        colors  = ["#4ade80", "#f87171"]
+    else:
+        counts  = [208, 63, 51]
+        colors  = ["#4ade80", "#fbbf24", "#f87171"]
+        
     bars    = ax.bar(classes, counts, color=colors, edgecolor="#0f172a", linewidth=1.5)
     ax.set_ylabel("Count", color="#9ca3af", fontsize=9)
     ax.set_title("Class Distribution", color="white", fontsize=10, fontweight="bold")

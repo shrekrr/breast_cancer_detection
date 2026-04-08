@@ -36,23 +36,43 @@ from src.explainability.gradcam import GradCAMPlusPlus, GradCAM, overlay_cam
 
 logger = get_logger("Analyze", log_dir="./logs")
 
-CLASS_NAMES  = ["Normal", "Benign", "Malignant"]
-CLASS_ICONS  = {0: "✅", 1: "⚠️", 2: "🚨"}
-BIRADS       = {
-    "Normal":    "BI-RADS 1 — Negative",
-    "Benign":    "BI-RADS 3 — Probably Benign",
-    "Malignant": "BI-RADS 4/5 — Suspicious / Highly Suggestive",
-}
-GUIDANCE     = {
-    "Normal":    "No suspicious findings detected. Routine annual screening recommended.",
-    "Benign":    "Non-cancerous findings. Short-interval follow-up (6 months) advised. Ultrasound correlation may be useful.",
-    "Malignant": "Suspicious malignant features identified. Immediate radiologist review required. Biopsy workup strongly recommended.",
-}
-CARD_COLORS  = {
-    "Normal":    ("#052e16", "#4ade80", "#166534"),
-    "Benign":    ("#422006", "#fbbf24", "#92400e"),
-    "Malignant": ("#450a0a", "#f87171", "#991b1b"),
-}
+cfg = load_config("configs/config.yaml")
+NUM_CLASSES = cfg.get("model", {}).get("num_classes", 3)
+HIDDEN_DIM  = cfg.get("model", {}).get("hidden_dim", 256)
+
+if NUM_CLASSES == 2:
+    CLASS_NAMES  = ["Normal", "Abnormal"]
+    CLASS_ICONS  = {0: "✅", 1: "🚨"}
+    BIRADS       = {
+        "Normal":    "BI-RADS 1 — Negative",
+        "Abnormal":  "BI-RADS 4/5 — Suspicious / Highly Suggestive",
+    }
+    GUIDANCE     = {
+        "Normal":    "No suspicious findings detected. Routine annual screening recommended.",
+        "Abnormal":  "Suspicious features identified. Immediate radiologist review required. Biopsy workup strongly recommended.",
+    }
+    CARD_COLORS  = {
+        "Normal":    ("#052e16", "#4ade80", "#166534"),
+        "Abnormal":  ("#450a0a", "#f87171", "#991b1b"),
+    }
+else:
+    CLASS_NAMES  = ["Normal", "Benign", "Malignant"]
+    CLASS_ICONS  = {0: "✅", 1: "⚠️", 2: "🚨"}
+    BIRADS       = {
+        "Normal":    "BI-RADS 1 — Negative",
+        "Benign":    "BI-RADS 3 — Probably Benign",
+        "Malignant": "BI-RADS 4/5 — Suspicious / Highly Suggestive",
+    }
+    GUIDANCE     = {
+        "Normal":    "No suspicious findings detected. Routine annual screening recommended.",
+        "Benign":    "Non-cancerous findings. Short-interval follow-up (6 months) advised. Ultrasound correlation may be useful.",
+        "Malignant": "Suspicious malignant features identified. Immediate radiologist review required. Biopsy workup strongly recommended.",
+    }
+    CARD_COLORS  = {
+        "Normal":    ("#052e16", "#4ade80", "#166534"),
+        "Benign":    ("#422006", "#fbbf24", "#92400e"),
+        "Malignant": ("#450a0a", "#f87171", "#991b1b"),
+    }
 
 st.set_page_config(page_title="Analyze | Mammogram", page_icon="🔬", layout="wide")
 
@@ -142,17 +162,18 @@ def load_model_cached(ckpt_path: str, bb: str) -> tuple:
                 model = EnsembleModel(
                     model_names=["efficientnet_b0", "resnet50", "densenet121"],
                     weights=[0.4, 0.3, 0.3],
-                    num_classes=3, pretrained=False, dropout=0.3,
+                    num_classes=NUM_CLASSES, pretrained=False, dropout=0.3,
+                    hidden_dim=HIDDEN_DIM,
                 )
             else:
-                model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+                model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
             model.load_state_dict(state)
             loaded = True
         except Exception as e:
             st.warning(f"Checkpoint load failed: {e}")
-            model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+            model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
     else:
-        model = build_model(bb, num_classes=3, pretrained=False, dropout=0.0)
+        model = build_model(bb, num_classes=NUM_CLASSES, pretrained=False, dropout=0.0, hidden_dim=HIDDEN_DIM)
     return model.eval(), loaded
 
 
@@ -212,16 +233,15 @@ with st.spinner("Preprocessing mammogram..."):
     try:
         processed_np = preprocess_mammogram(
             original_np,
-            target_size      = (512, 512),
-            apply_clahe_flag = apply_clahe,
-            extract_roi      = extract_roi,
+            apply_clahe = apply_clahe,
+            extract_roi = extract_roi,
         )
     except Exception as e:
         st.warning(f"Preprocessing partial failure: {e}. Using resized original.")
         processed_np = cv2.resize(original_np, (512, 512))
 
 transform = get_transforms("val", image_size=image_size)
-tensor    = transform(Image.fromarray(processed_np)).unsqueeze(0)
+tensor    = transform(image=processed_np)["image"].unsqueeze(0)
 
 
 # ── Inference ─────────────────────────────────────────────────────────────
@@ -270,7 +290,7 @@ col1, col2, col3 = st.columns(3, gap="small")
 with col1:
     st.image(
         cv2.resize(processed_np, (224, 224)),
-        use_column_width=True,
+        use_container_width=True,
         caption="",
     )
     st.markdown("<div class='img-label'>CLAHE Enhanced</div>", unsafe_allow_html=True)
@@ -280,11 +300,11 @@ with col2:
     cam_224     = cv2.resize(cam_uint8, (224, 224))
     heatmap_bgr = cv2.applyColorMap(cam_224, cv2.COLORMAP_JET)
     heatmap_rgb = cv2.cvtColor(heatmap_bgr, cv2.COLOR_BGR2RGB)
-    st.image(heatmap_rgb, use_column_width=True, caption="")
+    st.image(heatmap_rgb, use_container_width=True, caption="")
     st.markdown(f"<div class='img-label'>{cam_method} Heatmap</div>", unsafe_allow_html=True)
 
 with col3:
-    st.image(cam_overlay, use_column_width=True, caption="")
+    st.image(cam_overlay, use_container_width=True, caption="")
     st.markdown("<div class='img-label'>Overlay</div>", unsafe_allow_html=True)
 
 
@@ -296,11 +316,12 @@ with chart_col:
     fig, ax = plt.subplots(figsize=(5, 2.8), facecolor="#1e293b")
     ax.set_facecolor("#111827")
 
-    bar_colors = ["#4ade80", "#fbbf24", "#f87171"]
+    bar_colors = ["#4ade80", "#fbbf24", "#f87171"][:NUM_CLASSES]
     bars = ax.barh(
         CLASS_NAMES,
         probs * 100,
         color   = bar_colors,
+
         height  = 0.52,
         edgecolor = "none",
     )
@@ -361,16 +382,16 @@ with dl_col1:
 with dl_col2:
     # JSON report
     import json as _json
+    probs_dict = {}
+    for i, name in enumerate(CLASS_NAMES):
+        probs_dict[name] = f"{probs[i]*100:.2f}%"
+
     report = {
         "filename":    uploaded.name,
         "prediction":  pred_class,
         "confidence":  f"{confidence*100:.2f}%",
         "birads":      BIRADS[pred_class],
-        "probs": {
-            "Normal":    f"{probs[0]*100:.2f}%",
-            "Benign":    f"{probs[1]*100:.2f}%",
-            "Malignant": f"{probs[2]*100:.2f}%",
-        },
+        "probs":       probs_dict,
         "cam_method":  cam_method,
         "backbone":    backbone,
     }

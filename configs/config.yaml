@@ -6,9 +6,10 @@ project:
 data:
   root_dir: "./data"
   classes: ["normal", "benign", "malignant"]
+  binary_mode: false
   image_size: 224
-  val_split: 0.10
-  test_split: 0.10
+  val_split: 0.12
+  test_split: 0.12
   num_workers: 4
   apply_clahe: true
   clahe_clip_limit: 2.0
@@ -18,9 +19,9 @@ augmentation:
   train:
     horizontal_flip: 0.5
     vertical_flip: 0.3
-    rotation_limit: 20
-    brightness_limit: 0.2
-    contrast_limit: 0.2
+    rotation_limit: 15
+    brightness_limit: 0.15
+    contrast_limit: 0.15
     blur_limit: 3
     elastic_transform: true
     grid_distortion: true
@@ -32,7 +33,7 @@ model:
   backbone: "efficientnet_b0"
   pretrained: true
   num_classes: 3
-  dropout: 0.3
+  dropout: 0.4
   hidden_dim: 256
   use_attention: true
   freeze_backbone_epochs: 5
@@ -47,19 +48,19 @@ training:
   epochs: 100
   batch_size: 16
   optimizer: "adamw"
-  learning_rate: 1e-3
-  backbone_lr_factor: 0.01
+  learning_rate: 5e-5
+  backbone_lr_factor: 0.1
   weight_decay: 1e-4
   scheduler: "cosine"
-  warmup_epochs: 3
+  warmup_epochs: 5
   patience: 20
-  label_smoothing: 0.05
-  loss: "class_weighted"
+  label_smoothing: 0.1
+  loss: "focal"
   class_counts: [207, 63, 52]
   focal_gamma: 2.0
   focal_alpha: [1.0, 2.0, 2.5]
   mixed_precision: true
-  mixup_alpha: 0.4
+  mixup_alpha: 0.2
   grad_clip: 1.0
 
 logging:

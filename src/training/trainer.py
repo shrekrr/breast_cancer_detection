@@ -501,6 +501,10 @@ class Trainer:
             logger.info(f"Backbone frozen for first {self.freeze_for} epochs")
 
         # ── Training history ───────────────────────────────────────────────
+        from .metrics import CLASS_NAMES
+        self.class_names = CLASS_NAMES
+        self.minority_class = self.class_names[-1].lower()
+
         self.history: Dict[str, List[float]] = {
             "train_loss":     [],
             "val_loss":       [],
@@ -509,8 +513,8 @@ class Trainer:
             "train_f1":       [],
             "val_f1":         [],
             "val_auc":        [],
-            "val_sensitivity_malignant": [],
-            "val_specificity_malignant": [],
+            f"val_sensitivity_{self.minority_class}": [],
+            f"val_specificity_{self.minority_class}": [],
             "lr":             [],
             "grad_norm":      [],
         }

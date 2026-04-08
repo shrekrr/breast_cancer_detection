@@ -13,14 +13,20 @@ from src.data.augmentations import get_transforms
 CLASS_NAMES = ["normal", "benign", "malignant"]
 CLASS_MAP = {c: i for i, c in enumerate(CLASS_NAMES)}
 
-def load_samples(root_dir: str) -> List[Tuple[str, int]]:
-    """Reads all images and labels from the data directory tree."""
+def load_samples(root_dir: str, binary_mode: bool = False) -> List[Tuple[str, int]]:
+    """
+    Reads all images and labels from the data directory tree.
+    If binary_mode=True, benign(1) and malignant(2) are both mapped to 1 (Abnormal).
+    This gives a simpler Normal(0) vs Abnormal(1) binary task.
+    """
     samples = []
     for cls_name in CLASS_NAMES:
         cls_dir = os.path.join(root_dir, cls_name)
         if not os.path.isdir(cls_dir):
             continue
         label = CLASS_MAP[cls_name]
+        if binary_mode and label > 0:
+            label = 1   # benign and malignant both → Abnormal
         for fname in os.listdir(cls_dir):
             if fname.lower().endswith((".pgm", ".png", ".jpg")):
                 samples.append((os.path.join(cls_dir, fname), label))
@@ -68,7 +74,8 @@ class MIASDataset(Dataset):
 
 def _get_sampler(samples: List[Tuple[str, int]]) -> WeightedRandomSampler:
     labels = [s[1] for s in samples]
-    counts = {i: labels.count(i) for i in range(len(CLASS_NAMES))}
+    num_classes = len(set(labels))   # dynamic — works for both 2 and 3 class modes
+    counts = {i: labels.count(i) for i in range(num_classes)}
     
     # Weight is inversely proportional to class frequency
     total = len(samples)
@@ -95,11 +102,13 @@ def build_dataloaders(
     pin_memory:     bool  = True,
     seed:           int   = 42,
     persistent_workers: bool = False,
+    binary_mode:    bool  = False,   # NEW: Normal vs Abnormal (2-class)
     cfg:            dict  = None,
 ) -> Tuple[DataLoader, DataLoader, DataLoader]:
     
     print(f"\nLoading dataset from: {os.path.abspath(root_dir)}")
-    all_samples = load_samples(root_dir)
+    print(f"Mode: {'Binary (Normal vs Abnormal)' if binary_mode else '3-class (Normal/Benign/Malignant)'}")
+    all_samples = load_samples(root_dir, binary_mode=binary_mode)
     print(f"Total images found: {len(all_samples)}")
     
     train_s, val_s, test_s = stratified_split(

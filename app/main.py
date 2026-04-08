@@ -239,6 +239,11 @@ with st.sidebar:
     )
 
 
+from src.utils.helpers       import load_config
+cfg = load_config("configs/config.yaml")
+BINARY_MODE = cfg.get("data", {}).get("binary_mode", False)
+NUM_CLASSES = 2 if BINARY_MODE else 3
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  Hero section
 # ═══════════════════════════════════════════════════════════════════════════
@@ -248,13 +253,13 @@ st.markdown(
     '<div class="hero-subtitle">Deep Learning for Mammogram Classification</div>',
     unsafe_allow_html=True,
 )
-st.markdown("""
+st.markdown(f"""
 <div style='text-align:center; margin: 8px 0 24px 0;'>
     <span class='hero-badge'>EfficientNet-B0</span>
     <span class='hero-badge'>CBAM Attention</span>
     <span class='hero-badge'>Grad-CAM++</span>
     <span class='hero-badge'>Mini-MIAS Dataset</span>
-    <span class='hero-badge'>3-Class Classification</span>
+    <span class='hero-badge'>{NUM_CLASSES}-Class Classification</span>
 </div>
 """, unsafe_allow_html=True)
 
@@ -265,16 +270,23 @@ st.markdown("""
 
 def get_dataset_counts() -> dict:
     """Read class counts from organized data directory."""
-    counts = {"Normal": 0, "Benign": 0, "Malignant": 0}
-    data_dir = "./data"
-    cls_map  = {"normal": "Normal", "benign": "Benign", "malignant": "Malignant"}
+    if BINARY_MODE:
+        counts = {"Normal": 0, "Abnormal": 0}
+        data_dir = "./data"
+        cls_map  = {"normal": "Normal", "benign": "Abnormal", "malignant": "Abnormal"}
+    else:
+        counts = {"Normal": 0, "Benign": 0, "Malignant": 0}
+        data_dir = "./data"
+        cls_map  = {"normal": "Normal", "benign": "Benign", "malignant": "Malignant"}
+
     for cls_dir, cls_name in cls_map.items():
         folder = os.path.join(data_dir, cls_dir)
         if os.path.isdir(folder):
-            counts[cls_name] = len([
+            count = len([
                 f for f in os.listdir(folder)
                 if f.lower().endswith((".pgm", ".png", ".jpg"))
             ])
+            counts[cls_name] += count
     return counts
 
 
