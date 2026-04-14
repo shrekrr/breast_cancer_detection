@@ -98,7 +98,7 @@ python scripts/train.py --backbone ensemble --epochs 50
 
 ### 4. Run the demo
 ```bash
-streamlit run app/main.py
+python -m streamlit run app/main.py
 ```
 
 ### 5. Batch predict (CLI)

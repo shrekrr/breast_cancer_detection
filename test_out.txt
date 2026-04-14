@@ -1,0 +1,2 @@
+Augmentations transform successful! torch.Size([1, 3, 224, 224])
+Preprocessing successful! (886, 442, 3)
